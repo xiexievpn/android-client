@@ -1,0 +1,29 @@
+# Signing keystores and secrets (NEVER commit)
+*.jks
+*.keystore
+*.p12
+signing.properties
+google-services.json
+
+# Debug logs and scratch files
+firebase-debug.log
+bug.txt
+speedtest_all_source.md
+*.log
+
+# Gradle / Android build outputs
+.gradle/
+.kotlin/
+.idea/
+*.iml
+build/
+app/build/
+app/release/output.json
+local.properties
+captures/
+
+# Compiled binaries and artifacts
+*.apk
+*.aab
+*.aar
+*.so
