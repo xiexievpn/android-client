@@ -8,7 +8,24 @@ targets=(
   "i686-linux-android21 386 x86"
 )
 
-cd "hysteria" || exit
+cd "hysteria"
+
+CREATED_GOWORK=0
+if [ ! -f "go.work" ]; then
+  cat > go.work <<'EOF'
+go 1.23
+
+toolchain go1.24.2
+
+use (
+	./app
+	./core
+	./extras
+)
+EOF
+  CREATED_GOWORK=1
+  trap 'if [ "${CREATED_GOWORK}" = "1" ]; then rm -f go.work; fi' EXIT
+fi
 
 for target in "${targets[@]}"; do
   IFS=' ' read -r ndk_target goarch abi <<< "$target"

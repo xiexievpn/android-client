@@ -26,6 +26,9 @@ env:
   NDK_VERSION: '28.2.13676358'
   LIBV2RAY_TAG: 'v25.9.5'
   LIBV2RAY_SHA256: 'e951cb862b607d1147500834dc27cf2428878863c4e5b23d339b01ce0a5f1f3a'
+  V2RAY_RULES_TAG: '202612122204'
+  GEOIP_SHA256: '51f2d65dc6427334235b09e1477963c087241d25f0c16bbf9da744d1f4b51013'
+  GEOSITE_SHA256: 'eebe2743c40a65d3197f272c853bfd48cde5a4b86fb40f0d6c55ec3ad46b23cb'
 
 jobs:
   build:
@@ -102,6 +105,19 @@ jobs:
             "https://github.com/2dust/AndroidLibXrayLite/releases/download/${LIBV2RAY_TAG}/libv2ray.aar" \
             -o V2rayNG/app/libs/libv2ray.aar
           echo "${LIBV2RAY_SHA256}  V2rayNG/app/libs/libv2ray.aar" | sha256sum -c -
+
+      - name: Download and verify geoip.dat and geosite.dat
+        run: |
+          mkdir -p V2rayNG/app/src/main/assets
+          curl -fsSL \
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${V2RAY_RULES_TAG}/geoip.dat" \
+            -o V2rayNG/app/src/main/assets/geoip.dat
+          curl -fsSL \
+            "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/${V2RAY_RULES_TAG}/geosite.dat" \
+            -o V2rayNG/app/src/main/assets/geosite.dat
+          printf '%s  %s\n%s  %s\n' \
+            "${GEOIP_SHA256}" "V2rayNG/app/src/main/assets/geoip.dat" \
+            "${GEOSITE_SHA256}" "V2rayNG/app/src/main/assets/geosite.dat" | sha256sum -c -
 
       - name: Decode optional release keystore
         env:
