@@ -1,4 +1,5 @@
 #!/bin/bash
+set -euo pipefail
 
 targets=(
   "aarch64-linux-android21 arm64 arm64-v8a"

@@ -40,7 +40,18 @@ pushd "$HEVTUN_TMP"
 
 echo 'include $(call all-subdir-makefiles)' > jni/Android.mk
 
-ln -s "$__dir/hev-socks5-tunnel" jni/hev-socks5-tunnel
+cp -a "$__dir/hev-socks5-tunnel" jni/hev-socks5-tunnel
+
+# Restore text-stub symlinks (e.g. when synced from NTFS or checked out with core.symlinks=false)
+while IFS= read -r -d '' stub_file; do
+    [ -L "$stub_file" ] && continue
+    if [ "$(grep -c '' "$stub_file" || true)" -eq 1 ]; then
+        target="$(tr -d '\r\n' < "$stub_file")"
+        if [[ "$target" == ../* && "$target" != *" "* ]] && [ -e "$(dirname "$stub_file")/$target" ]; then
+            ln -sf "$target" "$stub_file"
+        fi
+    fi
+done < <(find jni/hev-socks5-tunnel -type f -size +0c -size -200c -name '*.h' -print0)
 
 "$NDK_HOME/ndk-build" \
     NDK_PROJECT_PATH=. \
@@ -50,7 +61,8 @@ ln -s "$__dir/hev-socks5-tunnel" jni/hev-socks5-tunnel
     NDK_LIBS_OUT="$HEVTUN_TMP/libs" \
     NDK_OUT="$HEVTUN_TMP/obj" \
     "APP_CFLAGS=-O3 -DPKGNAME=com/v2ray/ang/service" \
-    "APP_LDFLAGS=-WI,--build-id=none -WI,--hash-style=gnu" \
+    "APP_LDFLAGS=-Wl,--build-id=none -Wl,--hash-style=gnu" \
+    -j"$(nproc 2>/dev/null || echo 4)"
 
 cp -r "$HEVTUN_TMP/libs/"* "$__dir/libs/"
 popd
