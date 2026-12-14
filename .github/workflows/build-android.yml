@@ -72,6 +72,7 @@ jobs:
 
       - name: Copy libtun2socks into app/libs
         run: |
+          rm -rf libs/riscv64 V2rayNG/app/libs/riscv64
           mkdir -p V2rayNG/app/libs
           cp -r libs/* V2rayNG/app/libs/
 
@@ -148,6 +149,74 @@ jobs:
             GRADLE_ARGS+=(-PlegacyAppId=true)
           fi
           ./gradlew "${GRADLE_ARGS[@]}"
+
+      - name: Verify APK ABIs, 16KB ELF alignment & signatures
+        run: |
+          set -euo pipefail
+          APKSIGNER="$(ls -1 "${ANDROID_HOME}"/build-tools/*/apksigner | sort -V | tail -n 1)"
+          if [ ! -x "${APKSIGNER}" ]; then
+            echo "ERROR: apksigner not found under ${ANDROID_HOME}/build-tools" >&2
+            exit 1
+          fi
+
+          shopt -s nullglob
+          PLAYSTORE_APKS=(V2rayNG/app/build/outputs/apk/playstore/release/*.apk)
+          if [ "${#PLAYSTORE_APKS[@]}" -eq 0 ]; then
+            echo "ERROR: No playstore release APKs found!" >&2
+            exit 1
+          fi
+
+          for apk in "${PLAYSTORE_APKS[@]}"; do
+            echo "=== Verifying $(basename "${apk}") ==="
+
+            # (a) Reject experimental/orphan lib/riscv64/ entries (avoid SIGPIPE with pipefail)
+            apk_entries="$(unzip -Z1 "${apk}")"
+            if grep -q '^lib/riscv64/' <<< "${apk_entries}"; then
+              echo "ERROR: ${apk} contains forbidden lib/riscv64/ binaries!" >&2
+              exit 1
+            fi
+
+            # (b) Verify every 64-bit native library (arm64-v8a, x86_64) has 16KB (0x4000) LOAD alignment
+            TMP_SO_DIR="$(mktemp -d)"
+            unzip -qo "${apk}" 'lib/arm64-v8a/*.so' 'lib/x86_64/*.so' -d "${TMP_SO_DIR}" 2>/dev/null || true
+            while IFS= read -r -d '' so_file; do
+              rel_so="${so_file#"${TMP_SO_DIR}/"}"
+              load_aligns="$(readelf -lW "${so_file}" | awk '$1 == "LOAD" { print $NF }')"
+              if [ -z "${load_aligns}" ]; then
+                echo "ERROR: ${rel_so} in ${apk} has no ELF LOAD segments!" >&2
+                rm -rf "${TMP_SO_DIR}"
+                exit 1
+              fi
+              for align in ${load_aligns}; do
+                align_dec=$((align))
+                if [ "${align_dec}" -lt 16384 ] || [ $((align_dec % 16384)) -ne 0 ]; then
+                  echo "ERROR: ${rel_so} in ${apk} has non-16KB LOAD alignment (${align})!" >&2
+                  rm -rf "${TMP_SO_DIR}"
+                  exit 1
+                fi
+              done
+              echo "  OK 16KB ELF: ${rel_so} ($(echo "${load_aligns}" | sort -u | tr '\n' ' ' | sed 's/ $//'))"
+            done < <(find "${TMP_SO_DIR}" -type f -name '*.so' -print0 | sort -z)
+            rm -rf "${TMP_SO_DIR}"
+
+            # (c) Verify APK signature across Android SDK 21..36 when release keystore was provided
+            if [ -n "${ANDROID_KEYSTORE_FILE:-}" ]; then
+              "${APKSIGNER}" verify --min-sdk-version 21 --max-sdk-version 36 "${apk}"
+              echo "  OK apksigner (SDK 21..36): $(basename "${apk}")"
+            else
+              echo "  SKIP apksigner (unsigned build without ANDROID_KEYSTORE_BASE64)"
+            fi
+          done
+
+          # Defensive riscv64 check on F-Droid release APKs as well
+          for apk in V2rayNG/app/build/outputs/apk/fdroid/release/*.apk; do
+            apk_entries="$(unzip -Z1 "${apk}")"
+            if grep -q '^lib/riscv64/' <<< "${apk_entries}"; then
+              echo "ERROR: ${apk} contains forbidden lib/riscv64/ binaries!" >&2
+              exit 1
+            fi
+          done
+          echo "All APK ABI, 16KB ELF alignment, and signature checks passed."
 
       - name: Collect APKs and generate SHA256SUMS.txt
         run: |
