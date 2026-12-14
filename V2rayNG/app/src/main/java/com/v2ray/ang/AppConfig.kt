@@ -172,6 +172,7 @@ object AppConfig {
     const val MSG_MEASURE_CONFIG_FINISH = 74
     const val MSG_CONFIG_REFRESHED = 8        // Watchdog 触发的配置刷新
     const val MSG_CONFIG_REFRESHED_SUCCESS = 81
+    const val MSG_ACCOUNT_EXPIRED = 82        // Watchdog 检测到账号过期 (HTTP 403)
 
     /** Notification channel IDs and names. */
     const val RAY_NG_CHANNEL_ID = "RAY_NG_M_CH_ID"

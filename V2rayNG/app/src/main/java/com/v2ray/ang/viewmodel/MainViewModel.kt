@@ -231,17 +231,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
      * Tests the real ping for all servers.
      */
     fun testAllRealPing() {
+        testRealPing(serversCache.map { it.guid })
+    }
+
+    /**
+     * Tests the real ping for the specified server GUIDs.
+     */
+    fun testRealPing(guids: List<String>) {
         MessageUtil.sendMsg2TestService(getApplication(), AppConfig.MSG_MEASURE_CONFIG_CANCEL, "")
-        MmkvManager.clearAllTestDelayResults(serversCache.map { it.guid }.toList())
+        MmkvManager.clearAllTestDelayResults(guids)
         updateListAction.value = -1
 
-        val serversCopy = serversCache.toList()
+        val guidsCopy = ArrayList<String>(guids)
+        if (guidsCopy.isEmpty()) {
+            return
+        }
         viewModelScope.launch(Dispatchers.Default) {
-            val guids = ArrayList<String>(serversCopy.map { it.guid })
-            if (guids.isEmpty()) {
-                return@launch
-            }
-            MessageUtil.sendMsg2TestService(getApplication(), AppConfig.MSG_MEASURE_CONFIG, guids)
+            MessageUtil.sendMsg2TestService(getApplication(), AppConfig.MSG_MEASURE_CONFIG, guidsCopy)
         }
     }
 
@@ -474,6 +480,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     Log.d(AppConfig.TAG, "Config refreshed by watchdog: $newV2rayUrl")
                     reloadServerList()
                     configRefreshAction.value = newV2rayUrl
+                }
+
+                AppConfig.MSG_ACCOUNT_EXPIRED -> {
+                    isRunning.value = false
+                    getApplication<AngApplication>().toastError(R.string.expired_code)
                 }
             }
         }

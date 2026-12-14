@@ -1,11 +1,13 @@
 package com.v2ray.ang.service
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import com.v2ray.ang.AppConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import java.io.File
 
 class ProcessService {
     private var process: Process? = null
@@ -21,17 +23,32 @@ class ProcessService {
         try {
             val proBuilder = ProcessBuilder(cmd)
             proBuilder.redirectErrorStream(true)
-            process = proBuilder
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                proBuilder.redirectOutput(File("/dev/null"))
+            }
+            val startedProcess = proBuilder
                 .directory(context.filesDir)
                 .start()
+            process = startedProcess
 
             CoroutineScope(Dispatchers.IO).launch {
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                    try {
+                        startedProcess.inputStream.use { stream ->
+                            val buf = ByteArray(4096)
+                            while (stream.read(buf) != -1) {
+                                // Drain merged output to prevent 64KB pipe deadlock on API 21-25
+                            }
+                        }
+                    } catch (_: Exception) {
+                    }
+                }
                 Thread.sleep(50L)
                 Log.i(AppConfig.TAG, "runProcess check")
-                process?.waitFor()
+                startedProcess.waitFor()
                 Log.i(AppConfig.TAG, "runProcess exited")
             }
-            Log.i(AppConfig.TAG, process.toString())
+            Log.i(AppConfig.TAG, startedProcess.toString())
 
         } catch (e: Exception) {
             Log.e(AppConfig.TAG, e.toString(), e)

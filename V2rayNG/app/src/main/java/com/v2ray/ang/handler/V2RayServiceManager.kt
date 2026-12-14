@@ -559,6 +559,12 @@ object V2RayServiceManager {
         }
     }
 
+    private sealed class RefreshConfigResult {
+        data class Success(val v2rayUrl: String) : RefreshConfigResult()
+        object Expired : RefreshConfigResult()
+        object Failed : RefreshConfigResult()
+    }
+
     /**
      * 执行静默恢复：刷新配置并重启 V2Ray。
      */
@@ -568,11 +574,26 @@ object V2RayServiceManager {
             Log.w(AppConfig.TAG, "Watchdog: No user UUID found, cannot refresh config")
             return
         }
-        
-        val v2rayUrl = refreshConfigFromServer(uuid)
-        if (v2rayUrl.isNullOrEmpty()) {
-            Log.w(AppConfig.TAG, "Watchdog: Failed to get new config from server")
-            return
+
+        val v2rayUrl = when (val refreshResult = refreshConfigFromServer(uuid)) {
+            is RefreshConfigResult.Success -> refreshResult.v2rayUrl
+            is RefreshConfigResult.Expired -> {
+                Log.w(AppConfig.TAG, "Watchdog: Account expired (HTTP 403), stopping VPN service")
+                val service = getService()
+                if (service != null) {
+                    withContext(Dispatchers.Main) {
+                        MessageUtil.sendMsg2UI(service, AppConfig.MSG_ACCOUNT_EXPIRED, "")
+                        NotificationManager.showExpiredNotification(service)
+                        serviceControl?.get()?.stopService()
+                            ?: MessageUtil.sendMsg2Service(service, AppConfig.MSG_STATE_STOP, "")
+                    }
+                }
+                return
+            }
+            is RefreshConfigResult.Failed -> {
+                Log.w(AppConfig.TAG, "Watchdog: Failed to get new config from server")
+                return
+            }
         }
         
         // 清理旧节点（保留 USER_UUID）并导入新配置
@@ -618,22 +639,30 @@ object V2RayServiceManager {
     /**
      * 从服务器刷新配置。
      */
-    private fun refreshConfigFromServer(uuid: String): String? {
+    private fun refreshConfigFromServer(uuid: String): RefreshConfigResult {
         // 通道 1：Worker 订阅
+        var subConn: HttpURLConnection? = null
         try {
             val url = URL("https://$SUB_DOMAIN/sub/$uuid?t=${System.currentTimeMillis()}")
-            val conn = url.openConnection() as HttpURLConnection
-            conn.connectTimeout = 5000
-            conn.readTimeout = 5000
-            if (conn.responseCode == 200) {
-                val text = conn.inputStream.bufferedReader().use { it.readText() }.trim()
+            subConn = url.openConnection() as HttpURLConnection
+            subConn.connectTimeout = 5000
+            subConn.readTimeout = 5000
+            val code = subConn.responseCode
+            if (code == HttpURLConnection.HTTP_OK) {
+                val text = subConn.inputStream.bufferedReader().use { it.readText() }.trim()
                 if (text.isNotEmpty()) {
-                    conn.disconnect()
-                    return text
+                    return RefreshConfigResult.Success(text)
+                }
+            } else if (code == HttpURLConnection.HTTP_FORBIDDEN) {
+                val errBody = subConn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                if (errBody.contains("expired", ignoreCase = true)) {
+                    return RefreshConfigResult.Expired
                 }
             }
-            conn.disconnect()
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+        } finally {
+            subConn?.disconnect()
+        }
 
         // 通道 2：/getuserinfo 兜底（双域名主备容灾）
         val payloadBytes = JSONObject().apply { put("code", uuid) }.toString().toByteArray(Charsets.UTF_8)
@@ -657,9 +686,21 @@ object V2RayServiceManager {
                 val code = connection.responseCode
                 if (code == HttpURLConnection.HTTP_OK) {
                     val response = connection.inputStream.bufferedReader().use { it.readText() }
-                    return JSONObject(response).optString("v2rayurl", "")
+                    val v2rayUrl = JSONObject(response).optString("v2rayurl", "").trim()
+                    return if (v2rayUrl.isNotEmpty()) {
+                        RefreshConfigResult.Success(v2rayUrl)
+                    } else {
+                        RefreshConfigResult.Failed
+                    }
+                } else if (code == HttpURLConnection.HTTP_FORBIDDEN) {
+                    val errBody = connection.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
+                    return if (errBody.isEmpty() || errBody.contains("expired", ignoreCase = true)) {
+                        RefreshConfigResult.Expired
+                    } else {
+                        RefreshConfigResult.Failed
+                    }
                 } else if (code in 400..499) {
-                    return null
+                    return RefreshConfigResult.Failed
                 }
             } catch (e: Exception) {
                 Log.w(AppConfig.TAG, "Watchdog: Error refreshing config from $baseUrl", e)
@@ -667,6 +708,6 @@ object V2RayServiceManager {
                 connection?.disconnect()
             }
         }
-        return null
+        return RefreshConfigResult.Failed
     }
 }

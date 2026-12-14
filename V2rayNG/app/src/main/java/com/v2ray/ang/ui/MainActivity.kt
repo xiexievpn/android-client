@@ -652,7 +652,7 @@ class MainActivity : BaseActivity() {
             // 1. 非 HY2 节点走 Service 进程测速（V2RayTestService 在独立进程中）
             if (otherGuids.isNotEmpty()) {
                 withContext(Dispatchers.Main) {
-                    mainViewModel.testAllRealPing()
+                    mainViewModel.testRealPing(otherGuids)
                 }
             }
 
@@ -872,6 +872,7 @@ class MainActivity : BaseActivity() {
 
         // 禁用用户交互
         disableUserInteraction()
+        toast("正在切换区域...")
 
         // 检查并记录VPN状态
         wasVpnOn = (mainViewModel.isRunning.value == true)
@@ -1113,7 +1114,6 @@ class MainActivity : BaseActivity() {
         binding.countryRecyclerView.isEnabled = false
         countrySelectorAdapter.isSwitching = true
         binding.pbWaiting.isVisible = true
-        toast("正在切换区域...")
         Log.d("MainActivity", "User interaction disabled")
     }
 

@@ -27,6 +27,8 @@ import kotlin.math.min
 
 object NotificationManager {
     private const val NOTIFICATION_ID = 1
+    private const val NOTIFICATION_ID_EXPIRED = 2
+    private const val EXPIRED_CHANNEL_ID = "RAY_NG_EXPIRED_CH_ID"
     private const val NOTIFICATION_PENDING_INTENT_CONTENT = 0
     private const val NOTIFICATION_PENDING_INTENT_STOP_V2RAY = 1
     private const val NOTIFICATION_PENDING_INTENT_RESTART_V2RAY = 2
@@ -157,6 +159,46 @@ object NotificationManager {
         speedNotificationJob?.cancel()
         speedNotificationJob = null
         mNotificationManager = null
+    }
+
+    /**
+     * Shows a dismissible notification when the account expires in the background.
+     */
+    fun showExpiredNotification(context: Context) {
+        try {
+            val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            val channelId = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val chan = NotificationChannel(
+                    EXPIRED_CHANNEL_ID,
+                    context.getString(R.string.app_name),
+                    NotificationManager.IMPORTANCE_DEFAULT
+                )
+                nm.createNotificationChannel(chan)
+                EXPIRED_CHANNEL_ID
+            } else {
+                ""
+            }
+            val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            } else {
+                PendingIntent.FLAG_UPDATE_CURRENT
+            }
+            val loginIntent = Intent(context, com.v2ray.ang.ui.LoginActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            val contentIntent = PendingIntent.getActivity(context, NOTIFICATION_ID_EXPIRED, loginIntent, flags)
+            val notification = NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_stat_name)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.expired_code))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(contentIntent)
+                .build()
+            nm.notify(NOTIFICATION_ID_EXPIRED, notification)
+        } catch (e: Exception) {
+            android.util.Log.w(AppConfig.TAG, "Failed to show expired notification", e)
+        }
     }
 
     /**
