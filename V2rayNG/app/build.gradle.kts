@@ -34,8 +34,8 @@ android {
         buildConfigField("boolean", "IS_LEGACY_MIGRATION", isLegacyAppId.toString())
         minSdk = 21
         targetSdk = 35
-        versionCode = 695
-        versionName = "1.10.46"
+        versionCode = 696
+        versionName = "1.10.47"
         multiDexEnabled = true
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
