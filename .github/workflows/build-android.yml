@@ -6,21 +6,14 @@ on:
       - 'v*'
   workflow_dispatch:
     inputs:
-      legacy_app_id:
-        description: 'Build legacy com.xiexievpn.app migration APK (one-time transition only)'
-        required: false
-        type: boolean
-        default: false
       release_tag:
-        description: 'Optional GitHub Release tag to attach APKs and SHA256SUMS.txt'
+        description: 'Optional GitHub Release tag to attach built APKs'
         required: false
         type: string
         default: ''
 
 permissions:
   contents: write
-  id-token: write
-  attestations: write
 
 env:
   NDK_VERSION: '28.2.13676358'
@@ -140,15 +133,10 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          LEGACY_APP_ID: ${{ inputs.legacy_app_id || false }}
         run: |
           echo "sdk.dir=${ANDROID_HOME}" > local.properties
           chmod +x gradlew
-          GRADLE_ARGS=(assemblePlaystoreRelease assembleFdroidRelease)
-          if [ "${LEGACY_APP_ID}" = "true" ]; then
-            GRADLE_ARGS+=(-PlegacyAppId=true)
-          fi
-          ./gradlew "${GRADLE_ARGS[@]}"
+          ./gradlew assemblePlaystoreRelease assembleFdroidRelease
 
       - name: Verify APK ABIs, 16KB ELF alignment & signatures
         run: |
@@ -218,21 +206,12 @@ jobs:
           done
           echo "All APK ABI, 16KB ELF alignment, and signature checks passed."
 
-      - name: Collect APKs and generate SHA256SUMS.txt
+      - name: Collect APKs
         run: |
           mkdir -p release-artifacts
           cp V2rayNG/app/build/outputs/apk/playstore/release/*.apk release-artifacts/
           cp V2rayNG/app/build/outputs/apk/fdroid/release/*.apk release-artifacts/
-          (
-            cd release-artifacts
-            sha256sum *.apk > SHA256SUMS.txt
-          )
-          cat release-artifacts/SHA256SUMS.txt
-
-      - name: Attest SLSA build provenance
-        uses: actions/attest@v4
-        with:
-          subject-path: '${{ github.workspace }}/release-artifacts/*.apk'
+          ls -lh release-artifacts/
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -240,7 +219,7 @@ jobs:
           name: xiexievpn-android-apks
           path: release-artifacts/
 
-      - name: Publish APKs and SHA256SUMS.txt to GitHub Release
+      - name: Publish APKs to GitHub Release
         if: startsWith(github.ref, 'refs/tags/v') || inputs.release_tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
@@ -250,9 +229,9 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
           fi
           if gh release view "${TAG}" >/dev/null 2>&1; then
-            gh release upload "${TAG}" release-artifacts/*.apk release-artifacts/SHA256SUMS.txt --clobber
+            gh release upload "${TAG}" release-artifacts/*.apk --clobber
           else
-            gh release create "${TAG}" release-artifacts/*.apk release-artifacts/SHA256SUMS.txt \
+            gh release create "${TAG}" release-artifacts/*.apk \
               --title "Xiexie VPN Android ${TAG}" \
               --generate-notes
           fi

@@ -29,7 +29,6 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import com.google.android.material.tabs.TabLayout
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.VPN
-import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.databinding.ActivityMainBinding
 import com.v2ray.ang.dto.EConfigType
@@ -181,10 +180,6 @@ class MainActivity : BaseActivity() {
             } else {
                 fetchAndImportConfig(resolvedUuid)
             }
-        }
-
-        if (BuildConfig.IS_LEGACY_MIGRATION) {
-            showLegacyMigrationDialog()
         }
 
 
@@ -1475,91 +1470,6 @@ class MainActivity : BaseActivity() {
             }
             .setCancelable(false) // 不允许取消
             .show()
-    }
-
-    /**
-     * Legacy migration dialog shown ONLY in the one-time com.xiexievpn.app transition build
-     * (BuildConfig.IS_LEGACY_MIGRATION == true). Lets existing users copy their 32-char UUID
-     * and download the new hardened com.xiexievpn.client APK without terminating VPN service.
-     */
-    private fun showLegacyMigrationDialog() {
-        val prefsUuid = getSharedPreferences("xiexie_vpn_prefs", MODE_PRIVATE)
-            .getString("saved_uuid", "")
-            ?.trim()
-            .orEmpty()
-        val savedUuid = sequenceOf(
-            this.userUuid?.trim(),
-            MmkvManager.decodeUserUuid()?.trim(),
-            prefsUuid
-        ).firstOrNull { !it.isNullOrEmpty() }.orEmpty()
-
-        val locale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            resources.configuration.locales[0]
-        } else {
-            @Suppress("DEPRECATION")
-            resources.configuration.locale
-        } ?: java.util.Locale.getDefault()
-        val isChinese = locale.language == "zh"
-
-        val title = if (isChinese) "重要安全升级：迁移至新版客户端" else "Important Security Upgrade"
-        val uuidBlock = if (savedUuid.isNotEmpty()) {
-            if (isChinese) {
-                "\n\n您的当前账号代码（UUID）：\n$savedUuid"
-            } else {
-                "\n\nYour current access code (UUID):\n$savedUuid"
-            }
-        } else {
-            if (isChinese) {
-                "\n\n（请先记下您登录时使用的 32 位账号代码）"
-            } else {
-                "\n\n(Please keep your 32-character access code handy)"
-            }
-        }
-        val message = if (isChinese) {
-            "为了提升签名与通信安全，Xiexie VPN 已发布全新加固版客户端（com.xiexievpn.client）。\n\n" +
-                "由于更换了全新安全签名与包名，新版需要独立安装。请先复制下方账号代码，再下载并安装新版客户端登录即可。迁移完成前，当前 VPN 仍可正常使用。" +
-                uuidBlock
-        } else {
-            "For stronger signing and transport security, Xiexie VPN has released a new hardened Android client (com.xiexievpn.client).\n\n" +
-                "Because the package ID and release signing key changed, the new app installs side-by-side. Copy your access code below, download the new client, and sign in. Your current VPN will keep working until you switch." +
-                uuidBlock
-        }
-        val downloadBtn = if (isChinese) "下载新版客户端" else "Download New App"
-        val copyBtn = if (isChinese) "一键复制 UUID" else "Copy UUID"
-        val laterBtn = if (isChinese) "稍后处理" else "Later"
-        val downloadPageUrl = if (isChinese) {
-            "https://xiexievpn.com/cn/helpandroid.html"
-        } else {
-            "https://xiexievpn.com/en/helpandroid.html"
-        }
-
-        val builder = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setMessage(message)
-            .setPositiveButton(downloadBtn) { _, _ ->
-                try {
-                    val intent = Intent(Intent.ACTION_VIEW, Uri.parse(downloadPageUrl))
-                    startActivity(intent)
-                } catch (e: Exception) {
-                    Log.e("MainActivity", "Error opening migration download page", e)
-                }
-            }
-            .setNegativeButton(laterBtn, null)
-            .setCancelable(true)
-
-        if (savedUuid.isNotEmpty()) {
-            builder.setNeutralButton(copyBtn, null)
-        }
-
-        val dialog = builder.create()
-        dialog.show()
-
-        if (savedUuid.isNotEmpty()) {
-            dialog.getButton(AlertDialog.BUTTON_NEUTRAL)?.setOnClickListener {
-                Utils.setClipboard(this, savedUuid)
-                toast(if (isChinese) "账号代码已复制到剪贴板" else "UUID copied to clipboard")
-            }
-        }
     }
 
 }

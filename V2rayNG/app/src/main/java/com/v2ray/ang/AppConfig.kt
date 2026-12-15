@@ -109,19 +109,8 @@ object AppConfig {
     const val APP_API_URL = "https://api.github.com/repos/xiexievpn/android-client/releases"
 
     /** Self-hosted update check URLs */
-    val APP_UPDATE_CHECK_URL_CN: String
-        get() = if (BuildConfig.IS_LEGACY_MIGRATION) {
-            "https://xiexievpn.com/cn/anzhuo/version.json"
-        } else {
-            "https://xiexievpn.com/cn/anzhuo/version-v2.json"
-        }
-
-    val APP_UPDATE_CHECK_URL_EN: String
-        get() = if (BuildConfig.IS_LEGACY_MIGRATION) {
-            "https://xiexievpn.com/en/anzhuo/version.json"
-        } else {
-            "https://xiexievpn.com/en/anzhuo/version-v2.json"
-        }
+    const val APP_UPDATE_CHECK_URL_CN = "https://xiexievpn.com/cn/anzhuo/version.json"
+    const val APP_UPDATE_CHECK_URL_EN = "https://xiexievpn.com/en/anzhuo/version.json"
 
     /** Control plane API endpoints (primary + fallback) */
     val API_ENDPOINTS = listOf(

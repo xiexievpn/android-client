@@ -10,8 +10,8 @@
 <li>Hardened Android security defaults: strict TLS network security policy, backups disabled, minimal permissions</li>
 </ul>
 
-<h3>Open Source &amp; Verification</h3>
+<h3>Open Source</h3>
 
-<p>Source code, release checksums, and SLSA build provenance attestations are published at <a href="https://github.com/xiexievpn/android-client">github.com/xiexievpn/android-client</a>. Licensed under GNU GPL v3.0.</p>
+<p>Source code is published at <a href="https://github.com/xiexievpn/android-client">github.com/xiexievpn/android-client</a>. Licensed under GNU GPL v3.0.</p>
 
 <p>Learn more at <a href="https://xiexievpn.com">xiexievpn.com</a>.</p>

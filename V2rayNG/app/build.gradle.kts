@@ -8,10 +8,6 @@ android {
     namespace = "com.v2ray.ang"
     compileSdk = 35
 
-    val isLegacyAppId =
-        (findProperty("legacyAppId")?.toString()?.equals("true", ignoreCase = true) == true) ||
-            (System.getenv("LEGACY_APP_ID")?.equals("true", ignoreCase = true) == true)
-
     fun resolveSigningProp(primary: String, fallback: String): String? {
         return (findProperty(primary) as? String)?.takeIf { it.isNotBlank() }
             ?: (findProperty(fallback) as? String)?.takeIf { it.isNotBlank() }
@@ -30,12 +26,11 @@ android {
         !releaseKeyPassword.isNullOrBlank()
 
     defaultConfig {
-        applicationId = if (isLegacyAppId) "com.xiexievpn.app" else "com.xiexievpn.client"
-        buildConfigField("boolean", "IS_LEGACY_MIGRATION", isLegacyAppId.toString())
+        applicationId = "com.xiexievpn.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 697
-        versionName = "1.10.48"
+        versionCode = 698
+        versionName = "1.10.49"
         multiDexEnabled = true
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')
