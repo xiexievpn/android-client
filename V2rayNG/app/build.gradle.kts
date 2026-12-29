@@ -29,8 +29,8 @@ android {
         applicationId = "com.xiexievpn.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 698
-        versionName = "1.10.49"
+        versionCode = 699
+        versionName = "1.10.50"
         multiDexEnabled = true
 
         val abiFilterList = (properties["ABI_FILTERS"] as? String)?.split(';')

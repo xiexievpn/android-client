@@ -133,6 +133,10 @@ object Hysteria2Fmt : FmtBase() {
                 sni = config.sni ?: config.server,
                 insecure = config.insecure,
                 pinSHA256 = if (config.pinSHA256.isNullOrEmpty()) null else config.pinSHA256
+            ),
+            quic = Hysteria2Bean.QuicBean(
+                maxIdleTimeout = "120s",
+                keepAlivePeriod = "10s"
             )
         )
         return bean

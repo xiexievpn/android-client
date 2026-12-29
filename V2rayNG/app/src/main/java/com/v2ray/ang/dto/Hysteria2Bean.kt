@@ -10,6 +10,7 @@ data class Hysteria2Bean(
     val tls: TlsBean? = null,
     val transport: TransportBean? = null,
     val bandwidth: BandwidthBean? = null,
+    val quic: QuicBean? = null,
 ) {
     data class ObfsBean(
         val type: String?,
@@ -42,5 +43,10 @@ data class Hysteria2Bean(
     data class BandwidthBean(
         val down: String?,
         val up: String?,
+    )
+
+    data class QuicBean(
+        val maxIdleTimeout: String? = null,
+        val keepAlivePeriod: String? = null,
     )
 }

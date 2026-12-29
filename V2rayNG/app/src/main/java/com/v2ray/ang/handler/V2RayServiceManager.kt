@@ -8,6 +8,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
+import android.os.PowerManager
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.v2ray.ang.AppConfig
@@ -48,6 +49,7 @@ object V2RayServiceManager {
     // ==================== 连接监控 (Watchdog) 相关变量 ====================
     private var watchdogJob: Job? = null
     private var isSwitching = false              // 手动换区时暂停检测
+    @Volatile private var isScreenOn = true      // 息屏时暂停 Watchdog 检测，防 Doze 误判重连
     private var lastNetworkType: String? = null  // 记录上次网络类型，用于检测网络切换
     private const val WATCHDOG_INTERVAL = 10_000L       // 检测间隔 10 秒
     private const val WATCHDOG_STARTUP_DELAY = 20_000L  // VPN 启动后缓冲 20 秒
@@ -188,6 +190,7 @@ object V2RayServiceManager {
             mFilter.addAction(Intent.ACTION_SCREEN_OFF)
             mFilter.addAction(Intent.ACTION_USER_PRESENT)
             ContextCompat.registerReceiver(service, mMsgReceive, mFilter, Utils.receiverFlags())
+            isScreenOn = (service.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isInteractive ?: true
         } catch (e: Exception) {
             Log.e(AppConfig.TAG, "Failed to register broadcast receiver", e)
             return false
@@ -399,11 +402,13 @@ object V2RayServiceManager {
 
             when (intent?.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    isScreenOn = false
                     Log.i(AppConfig.TAG, "SCREEN_OFF, stop querying stats")
                     NotificationManager.stopSpeedNotification(currentConfig)
                 }
 
                 Intent.ACTION_SCREEN_ON -> {
+                    isScreenOn = true
                     Log.i(AppConfig.TAG, "SCREEN_ON, start querying stats")
                     NotificationManager.startSpeedNotification(currentConfig)
                 }
@@ -431,8 +436,9 @@ object V2RayServiceManager {
             while (isActive && coreController.isRunning) {
                 delay(WATCHDOG_INTERVAL)
                 
-                if (isSwitching) {
-                    Log.d(AppConfig.TAG, "Watchdog: Skipping check - manual switch in progress")
+                if (isSwitching || !isScreenOn) {
+                    if (!isScreenOn) failCount = 0
+                    Log.d(AppConfig.TAG, "Watchdog: Skipping check - switching=$isSwitching, screenOn=$isScreenOn")
                     continue
                 }
                 
@@ -449,6 +455,10 @@ object V2RayServiceManager {
                 if (!checkProxyConnectivity()) {
                     // 3 秒快速复查，避免 WiFi 切换瞬间误判
                     delay(WATCHDOG_RECHECK_DELAY)
+                    if (!isScreenOn) {
+                        failCount = 0
+                        continue
+                    }
                     if (!checkProxyConnectivity()) {
                         if (checkLocalNetwork()) {
                             val serverList = MmkvManager.decodeServerList()

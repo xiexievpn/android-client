@@ -5,9 +5,12 @@
   },
   "policy":{
       "levels": {
+        "0": {
+          "connIdle": 1800
+        },
         "8": {
           "handshake": 4,
-          "connIdle": 300,
+          "connIdle": 1800,
           "uplinkOnly": 1,
           "downlinkOnly": 1
         }

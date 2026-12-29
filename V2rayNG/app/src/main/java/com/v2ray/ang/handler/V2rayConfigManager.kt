@@ -151,7 +151,7 @@ object V2rayConfigManager {
         }
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) {
             v2rayConfig.stats = null
-            v2rayConfig.policy = null
+            v2rayConfig.policy?.system = null
         }
 
         //Resolve and add to DNS Hosts
@@ -228,7 +228,7 @@ object V2rayConfigManager {
         }
         if (MmkvManager.decodeSettingsBool(AppConfig.PREF_SPEED_ENABLED) != true) {
             v2rayConfig.stats = null
-            v2rayConfig.policy = null
+            v2rayConfig.policy?.system = null
         }
 
         //Resolve and add to DNS Hosts
